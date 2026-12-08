@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My ChatGPT Photo Editor</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d1117;color:#eef2f7;font-family:system-ui,Arial}
+.wrap{max-width:1050px;margin:auto;padding:18px}.card{background:#151b23;border:1px solid #293241;border-radius:16px;padding:15px;margin-top:14px}
+h1{font-size:22px;margin:0 0 5px}.muted{color:#9aa7b5;font-size:13px;line-height:1.6}
+button,.file{border:0;border-radius:10px;padding:11px 14px;background:#293241;color:#fff;font-weight:700;cursor:pointer}
+.primary{background:#fff;color:#111}.green{background:#5eead4;color:#071310}
+textarea,input,select{width:100%;background:#0d131a;color:#fff;border:1px solid #303b4a;border-radius:10px;padding:10px;font:inherit}
+textarea{min-height:170px}.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}.preview{min-height:320px;display:flex;align-items:center;justify-content:center;background:#080b0f;border-radius:14px;overflow:hidden}
+.preview img{max-width:100%;max-height:620px}.status{margin-top:9px;color:#9aa7b5;font-size:12px}.tag{display:inline-block;background:#222c38;border-radius:999px;padding:5px 9px;font-size:11px;color:#b8c3cf}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>My ChatGPT Photo Editor</h1>
+<div class="muted">نسخة مخصصة لك: تسجيل الدخول بحساب ChatGPT واستخدام خطة ChatGPT في التطبيق، إذا كان حسابك والتطبيق مؤهلين.</div>
+
+<div class="card">
+  <div class="row">
+    <button id="login" class="green">Continue with ChatGPT</button>
+    <button id="logout">Disconnect</button>
+    <span class="tag" id="account">غير متصل</span>
+  </div>
+  <div class="status" id="authStatus">سيتم فتح مسار تسجيل الدخول الرسمي إذا كان هذا التطبيق مسجلاً/مؤهلاً لدى OpenAI.</div>
+</div>
+
+<div class="card">
+  <label>الصورة</label>
+  <label class="file">اختيار صورة <input id="file" type="file" accept="image/*" hidden></label>
+  <div class="row" style="margin-top:10px">
+    <select id="type"><option value="portrait">Portrait</option><option value="dental">Dental / Intraoral</option><option value="general">General</option></select>
+    <select id="edit"><option value="enhance">Ultra HD + Natural enhancement</option><option value="clothes">Remove clothing wrinkles</option><option value="specific">Specific edit only</option></select>
+  </div>
+  <textarea id="instruction" style="margin-top:10px" placeholder="مثال: شيل ثنيات الملابس فقط، وحافظ على كل ملامح الوجه بدون أي تغيير."></textarea>
+</div>
+
+<div class="card">
+<h3>الـPrompt</h3>
+<textarea id="prompt"></textarea>
+<div class="row" style="margin-top:10px">
+<button id="build" class="primary">إنشاء Prompt</button>
+<button id="copy">نسخ</button>
+</div>
+</div>
+
+<div class="card">
+<h3>التنفيذ</h3>
+<button id="run" class="green">تنفيذ باستخدام خطة ChatGPT</button>
+<div class="status" id="status">ملاحظة: تسجيل الدخول وحده لا يمنح HTML عاديًا حق استخدام خطة ChatGPT. يجب أن يكون التطبيق مسجلاً في نظام Sign in with ChatGPT وأن يمنحه المستخدم إذن استخدام الخطة.</div>
+</div>
+
+<div class="card">
+<h3>الطريق السريع</h3>
+<button id="go" class="green" style="width:100%;font-size:16px">انسخ الـ Prompt وافتح ChatGPT</button>
+<div class="status" id="goStatus">اختار الصورة والتعديل، واضغط الزرار: هينسخ الـ Prompt ويفتح ChatGPT في تاب جديد. هناك الصق وارفع نفس الصورة.</div>
+</div>
+
+<div class="card">
+<h3>المعاينة</h3><div class="preview" id="preview"><span class="muted">لم يتم اختيار صورة</span></div>
+</div>
+</div>
+
+<script>
+const $=x=>document.getElementById(x);
+let file=null;
+
+function makePrompt(){
+ const type=$('type').value, edit=$('edit').value, extra=$('instruction').value.trim();
+ let p=`Create a high-resolution, photorealistic edit of the supplied image.
+
+CRITICAL PRESERVATION:
+- Preserve the exact identity and recognizable facial features.
+- Do NOT alter face shape, eyes, nose, lips, teeth, jaw, expression, age, body proportions or anatomy.
+- Preserve the original composition, camera angle, perspective, pose, objects and background.
+- Make ONLY the requested edit.
+- Do not create an AI-looking face, plastic skin, hallucinated details or invented objects.
+`;
+ if(type==='dental') p+=`
+CLINICAL DENTAL PRESERVATION:
+- Preserve exact tooth morphology, tooth positions, gingival contours, oral anatomy and clinical findings.
+- Do not invent, remove or relocate pathology unless explicitly requested.
+- Preserve realistic enamel, gingiva, saliva and clinical lighting.
+`;
+ if(edit==='enhance') p+=`
+ENHANCEMENT:
+- Increase apparent resolution and fine detail.
+- Reduce noise, blur and compression artifacts.
+- Improve sharpness gently without halos.
+- Correct exposure and white balance naturally.
+`;
+ if(edit==='clothes') p+=`
+CLOTHING:
+- Remove/reduce only unwanted clothing wrinkles and folds.
+- Preserve garment seams, buttons, pockets, texture, shadows and natural fabric volume.
+`;
+ if(edit==='specific') p+=`
+SPECIFIC EDIT:
+- Perform only the user's requested change.
+`;
+ if(extra) p+=`\nUSER REQUEST:\n${extra}\n`;
+ p+=`\nOUTPUT: photorealistic, natural, high definition. No watermark. No text. No changes outside the requested edit.`;
+ $('prompt').value=p;
+}
+$('build').onclick=makePrompt;
+$('copy').onclick=async()=>{await navigator.clipboard.writeText($('prompt').value);$('status').textContent='تم نسخ الـPrompt.'};
+$('file').onchange=e=>{
+ file=e.target.files[0]; if(!file)return;
+ $('preview').innerHTML='<img src="'+URL.createObjectURL(file)+'">';
+ makePrompt();
+};
+
+$('login').onclick=()=>{
+ // A standalone local HTML cannot safely invent an OAuth client_id or redirect URI.
+ // The official SIWC integration requires an app registration/authorization flow.
+ $('authStatus').innerHTML='هذه النسخة جهزت واجهة Sign in with ChatGPT، لكن يلزم <b>تسجيل التطبيق لدى OpenAI</b> والحصول على client configuration قبل أن يعمل تسجيل الدخول الحقيقي. لا تضع API key هنا.';
+};
+
+$('logout').onclick=()=>{$('account').textContent='غير متصل';$('authStatus').textContent='تم فصل الواجهة محليًا.'};
+$('run').onclick=()=>{
+ if(!file){alert('اختر الصورة أولًا');return}
+ $('status').textContent='بعد تسجيل التطبيق في Sign in with ChatGPT وتفعيل ChatGPT plan usage، سيتم تنفيذ الطلب عبر اتصال حسابك. هذه النسخة لا تستخدم API key.';
+};
+
+$('go').onclick=async()=>{
+ if(!file){alert('اختر الصورة الأول');return}
+ makePrompt();
+ const p=$('prompt').value;
+ let ok=false;
+ try{await navigator.clipboard.writeText(p);ok=true}catch(e){}
+ if(!ok){const t=$('prompt');t.focus();t.select();try{ok=document.execCommand('copy')}catch(e){}}
+ window.open('https://chatgpt.com/','_blank');
+ $('goStatus').textContent = ok ? 'اتنسخ الـ Prompt. في ChatGPT: الصق في الرسالة، وارفع نفس الصورة من زر + .' : 'افتح ChatGPT والصق الـ Prompt من الخانة اللي فوق (النسخ التلقائي مش شغال في المتصفح ده).';
+};
+
+makePrompt();
+</script>
+</body>
+</html>
